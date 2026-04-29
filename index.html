@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>道御僵尸 - Taoist vs Zombie</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #0a0a0a;
+            font-family: 'Microsoft YaHei', sans-serif;
+            overflow: hidden;
+            color: #fff;
+            user-select: none;
+        }
+        #game-container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+        #resource-bar {
+            background: linear-gradient(180deg, #1a1a2e 0%, #0f0f1a 100%);
+            padding: 10px 20px;
+            display: flex;
+            gap: 15px;
+            border-bottom: 2px solid #8b4513;
+            flex-wrap: wrap;
+            z-index: 100;
+        }
+        .resource {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            background: rgba(139, 69, 19, 0.3);
+            padding: 5px 12px;
+            border-radius: 5px;
+            border: 1px solid #8b4513;
+            font-size: 13px;
+        }
+        .resource-value { color: #ffd700; font-weight: bold; min-width: 45px; }
+        #game-area { display: flex; flex: 1; overflow: hidden; }
+        #canvas-container { flex: 1; position: relative; }
+        #game-canvas { display: block; width: 100%; height: 100%; }
+        #side-panel {
+            width: 280px;
+            background: linear-gradient(90deg, #0f0f1a 0%, #1a1a2e 100%);
+            border-left: 2px solid #8b4513;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+        .panel-section { padding: 12px; border-bottom: 1px solid rgba(139, 69, 19, 0.3); }
+        .panel-title {
+            font-size: 14px; font-weight: bold; color: #ffd700;
+            margin-bottom: 8px; display: flex; align-items: center; gap: 6px;
+        }
+        .building-card {
+            background: rgba(139, 69, 19, 0.2);
+            border: 1px solid rgba(139, 69, 19, 0.5);
+            border-radius: 5px;
+            padding: 8px;
+            margin-bottom: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 12px;
+        }
+        .building-card:hover {
+            background: rgba(139, 69, 19, 0.4);
+            border-color: #ffd700;
+            transform: translateX(-3px);
+        }
+        .building-card.selected {
+            background: rgba(255, 215, 0, 0.2);
+            border-color: #ffd700;
+        }
+        .building-name { font-weight: bold; margin-bottom: 3px; color: #fff; }
+        .building-cost { font-size: 10px; color: #aaa; }
+        .building-cost span { margin-right: 8px; }
+        .building-desc { font-size: 9px; color: #666; margin-top: 2px; }
+        #control-bar {
+            background: linear-gradient(0deg, #1a1a2e 0%, #0f0f1a 100%);
+            padding: 10px 20px;
+            border-top: 2px solid #8b4513;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .control-group { display: flex; gap: 8px; align-items: center; }
+        .btn {
+            background: linear-gradient(180deg, #2d2d44 0%, #1a1a2e 100%);
+            border: 1px solid #8b4513;
+            color: #fff;
+            padding: 6px 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s;
+        }
+        .btn:hover { background: linear-gradient(180deg, #3d3d5c 0%, #2d2d44 100%); border-color: #ffd700; }
+        .btn-primary { background: linear-gradient(180deg, #8b4513 0%, #5c2e0a 100%); border-color: #a0522d; }
+        .btn-primary:hover { background: linear-gradient(180deg, #a0522d 0%, #6d360b 100%); }
+        .wave-info { font-size: 16px; font-weight: bold; color: #ff4444; }
+        .night-status { font-size: 12px; color: #aaa; margin-left: 8px; }
+        #game-overlay {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.9);
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            z-index: 1000;
+        }
+        #game-overlay.hidden { display: none; }
+        .overlay-title {
+            font-size: 56px; color: #ffd700; margin-bottom: 15px;
+            text-shadow: 0 0 30px rgba(255, 215, 0, 0.8);
+        }
+        .overlay-subtitle { font-size: 20px; color: #fff; margin-bottom: 30px; }
+        .overlay-btn {
+            background: linear-gradient(180deg, #8b4513 0%, #5c2e0a 100%);
+            border: 2px solid #ffd700; color: #ffd700;
+            padding: 12px 40px; font-size: 18px; border-radius: 8px;
+            cursor: pointer; transition: all 0.3s;
+        }
+        .overlay-btn:hover { transform: scale(1.05); }
+        #notification {
+            position: absolute; top: 80px; left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.85);
+            border: 2px solid #ffd700;
+            padding: 12px 30px; border-radius: 8px;
+            z-index: 500; opacity: 0; transition: opacity 0.3s;
+            font-size: 16px;
+        }
+        #notification.show { opacity: 1; }
+        #minimap-container {
+            position: absolute; bottom: 70px; right: 300px;
+            width: 160px; height: 160px;
+            background: rgba(0,0,0,0.7);
+            border: 2px solid #8b4513; border-radius: 5px;
+        }
+        #minimap { width: 100%; height: 100%; }
+        .night-warning {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 42px; color: #ff4444;
+            text-shadow: 0 0 30px rgba(255, 68, 68, 0.8);
+            z-index: 400; opacity: 0; pointer-events: none;
+        }
+        .night-warning.show { opacity: 1; animation: pulse 1s ease-in-out infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        #skill-panel {
+            display: none; position: fixed;
+            top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: linear-gradient(180deg, #1a1a2e 0%, #0f0f1a 100%);
+            border: 2px solid #ffd700; border-radius: 12px;
+            padding: 20px; z-index: 500;
+            max-width: 800px; max-height: 600px; overflow-y: auto;
+        }
+        #skill-panel.show { display: block; }
+        .skill-tree { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-top: 15px; }
+        .skill-node {
+            background: rgba(0,0,0,0.5); border: 2px solid #444;
+            border-radius: 8px; padding: 12px; text-align: center;
+            cursor: pointer; transition: all 0.2s;
+        }
+        .skill-node:hover { border-color: #8b4513; transform: scale(1.03); }
+        .skill-node.unlocked { border-color: #ffd700; background: rgba(255, 215, 0, 0.1); }
+        .skill-node.maxed { border-color: #00ff00; background: rgba(0, 255, 0, 0.1); }
+        .skill-icon { font-size: 28px; margin-bottom: 6px; }
+        .skill-name { font-weight: bold; margin-bottom: 3px; color: #fff; font-size: 12px; }
+        .skill-level { font-size: 10px; color: #aaa; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #0f0f1a; }
+        ::-webkit-scrollbar-thumb { background: #8b4513; border-radius: 3px; }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <div id="resource-bar">
+            <div class="resource"><span>🙏</span><span class="resource-value" id="res-xianghuo">0</span></div>
+            <div class="resource"><span>💎</span><span class="resource-value" id="res-lingshi">0</span></div>
+            <div class="resource"><span>📜</span><span class="resource-value" id="res-fuzhi">0</span></div>
+            <div class="resource"><span>🔴</span><span class="resource-value" id="res-zhusha">0</span></div>
+            <div class="resource"><span>🪵</span><span class="resource-value" id="res-wood">0</span></div>
+            <div class="resource"><span>🪨</span><span class="resource-value" id="res-stone">0</span></div>
+            <div class="resource"><span>⭐</span><span class="resource-value" id="res-daofa">0</span></div>
+        </div>
+        <div id="game-area">
+            <div id="canvas-container">
+                <canvas id="game-canvas"></canvas>
+                <div id="minimap-container"><canvas id="minimap"></canvas></div>
+                <div id="notification"></div>
+                <div class="night-warning" id="night-warning">⚠️ 僵尸来袭 ⚠️</div>
+            </div>
+            <div id="side-panel">
+                <div class="panel-section">
+                    <div class="panel-title">🏛️ 资源建筑</div>
+                    <div id="resource-buildings"></div>
+                </div>
+                <div class="panel-section">
+                    <div class="panel-title">🛡️ 防御建筑</div>
+                    <div id="defense-buildings"></div>
+                </div>
+                <div class="panel-section">
+                    <div class="panel-title">🎓 功能建筑</div>
+                    <div id="func-buildings"></div>
+                </div>
+                <div class="panel-section">
+                    <div class="panel-title">⚔️ 军事建筑</div>
+                    <div id="military-buildings"></div>
+                </div>
+                <div class="panel-section">
+                    <div class="panel-title">🧙 道士训练</div>
+                    <div id="taoist-units"></div>
+                </div>
+            </div>
+        </div>
+        <div id="control-bar">
+            <div class="control-group">
+                <button class="btn btn-primary" onclick="game.togglePause()">⏸️ 暂停</button>
+                <button class="btn" onclick="game.showSkillTree()">📚 技能</button>
+                <button class="btn" onclick="game.saveGame()">💾 存档</button>
+                <button class="btn" onclick="game.loadGame()">📂 读档</button>
+            </div>
+            <div class="wave-info">
+                夜次：<span id="wave-num">0</span> / 40
+                <span class="night-status" id="night-status">准备阶段</span>
+            </div>
+            <div class="control-group">
+                <button class="btn" onclick="game.toggleSpeed()">⏩ <span id="speed-display">1x</span></button>
+                <button class="btn" onclick="game.showHelp()">❓ 帮助</button>
+            </div>
+        </div>
+    </div>
+    <div id="game-overlay">
+        <div class="overlay-title">道御僵尸</div>
+        <div class="overlay-subtitle">Taoist vs Zombie - 完整设计版</div>
+        <button class="overlay-btn" onclick="game.startGame()">开始游戏</button>
+    </div>
+    <div id="skill-panel">
+        <div class="panel-title" style="justify-content:space-between;">
+            <span>📚 技能树</span>
+            <button class="btn" onclick="game.hideSkillTree()">✕</button>
+        </div>
+        <div class="skill-tree" id="skill-tree-container"></div>
+    </div>
+    <script src="game.js"></script>
+</body>
+</html>
